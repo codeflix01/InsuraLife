@@ -33,6 +33,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, field_validator
 
 from agent_runtime import (
@@ -146,8 +147,10 @@ _RATE_BUCKETS: dict[str, deque[float]] = defaultdict(deque)
 
 @app.middleware("http")
 async def security_and_rate_limit(request: Request, call_next):
-    client_ip = request.client.host if request.client else "local"
-    if client_ip != "testclient" and request.url.path != "/api/health":
+    fwd = request.headers.get("x-forwarded-for", "").split(",")[0].strip()
+    client_ip = fwd or (request.client.host if request.client else "local")
+    path_str = request.url.path
+    if client_ip != "testclient" and path_str.startswith("/api/") and path_str != "/api/health":
         now_t = time.monotonic()
         bucket = _RATE_BUCKETS[client_ip]
         while bucket and (now_t - bucket[0]) > 60.0:
@@ -3899,3 +3902,35 @@ def sample_document(scenario: str, user: dict = Depends(user_from_token)):
         raise HTTPException(404, "Unknown demo sample")
     path = PROJECT_ROOT / "sample-reports" / mapping[scenario]
     return FileResponse(path, filename=path.name)
+
+
+# -------------------------- Single-URL React SPA Serving --------------------------
+
+FRONTEND_DIST = Path(os.environ.get("INSURALIFE_FRONTEND_DIST", str(PROJECT_ROOT / "frontend" / "dist"))).resolve()
+if (FRONTEND_DIST / "assets").is_dir():
+    app.mount("/assets", StaticFiles(directory=str(FRONTEND_DIST / "assets")), name="frontend-assets")
+
+
+@app.get("/", include_in_schema=False)
+def serve_spa_root():
+    index_file = FRONTEND_DIST / "index.html"
+    if index_file.is_file():
+        return FileResponse(index_file)
+    return JSONResponse({"ok": True, "service": "InsuraLife API", "health": "/api/health"})
+
+
+@app.get("/{full_path:path}", include_in_schema=False)
+def serve_spa_fallback(full_path: str):
+    if full_path == "api" or full_path.startswith("api/"):
+        raise HTTPException(404, "Not Found")
+    index_file = FRONTEND_DIST / "index.html"
+    if not index_file.is_file():
+        raise HTTPException(404, "Frontend build not found")
+    if full_path:
+        try:
+            candidate = (FRONTEND_DIST / full_path).resolve()
+            if candidate.is_file() and candidate.is_relative_to(FRONTEND_DIST):
+                return FileResponse(candidate)
+        except OSError:
+            pass
+    return FileResponse(index_file)

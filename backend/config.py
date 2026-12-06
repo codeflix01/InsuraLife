@@ -68,7 +68,11 @@ def load_settings() -> Settings:
     files_dir.mkdir(parents=True, exist_ok=True)
 
     origins_raw = os.environ.get("INSURALIFE_CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173")
-    cors_origins = tuple(o.strip() for o in origins_raw.split(",") if o.strip())
+    origin_list = [o.strip() for o in origins_raw.split(",") if o.strip()]
+    render_url = os.environ.get("RENDER_EXTERNAL_URL", "").strip().rstrip("/")
+    if render_url and render_url not in origin_list:
+        origin_list.append(render_url)
+    cors_origins = tuple(origin_list)
 
     return Settings(
         env=env,

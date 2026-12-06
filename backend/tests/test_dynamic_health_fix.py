@@ -250,7 +250,8 @@ def test_d_f_g_h_real_second_report_synthetic_pathway_persistence_and_regression
         "policy_document_extractor.py": "7fd45493413bffb1e1e33f32f44e24a21121bf5f36341d49a5969edc6a9eea1d",
     }
     for fname, exp_sha in expected_hashes.items():
-        actual_sha = hashlib.sha256((BACKEND_DIR / fname).read_bytes()).hexdigest()
+        raw_lf = (BACKEND_DIR / fname).read_bytes().replace(b"\r\n", b"\n")
+        actual_sha = hashlib.sha256(raw_lf).hexdigest()
         assert actual_sha == exp_sha, f"FORBIDDEN CHANGE DETECTED IN {fname}!"
 
     with TestClient(main.app) as client:

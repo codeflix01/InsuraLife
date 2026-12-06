@@ -1,0 +1,30 @@
+services:
+  - type: web
+    name: insuralife-app
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    plan: free
+    region: singapore
+    branch: main
+    autoDeploy: true
+    healthCheckPath: /api/health
+    envVars:
+      - key: INSURALIFE_ENV
+        value: demo
+      - key: INSURALIFE_MODE
+        value: PUBLIC_DEMO
+      - key: INSURALIFE_ALLOW_DEMO_MODE
+        value: "true"
+      - key: INSURALIFE_STATE_DIR
+        value: /tmp/insuralife_demo_state
+      - key: INSURALIFE_JWT_SECRET
+        generateValue: true
+      - key: INSURALIFE_JWT_EXP_HOURS
+        value: "8"
+      - key: INSURALIFE_RATE_LIMIT_PER_MIN
+        value: "240"
+      - key: INSURALIFE_FRONTEND_DIST
+        value: /app/frontend/dist
+      - key: OMP_NUM_THREADS
+        value: "1"
