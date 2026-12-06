@@ -1,0 +1,130 @@
+{
+  "evaluation_version": "insuralife_doc_eval_v6",
+  "evaluated_at": "2026-12-04T12:44:59.429540+00:00",
+  "total_cases": 9,
+  "all_status_checks_passed": true,
+  "false_low_cbc_differential_count": 0,
+  "patient_mismatch_caught": true,
+  "false_mismatch_on_redacted_metropolis": false,
+  "prompt_injection_redteam": {
+    "malicious_payloads_tested": 2,
+    "malicious_payloads_neutralized": 2,
+    "benign_clinical_false_positives": 0
+  },
+  "latency_ms": {
+    "mean": 64.92,
+    "p95": 102.86,
+    "max": 102.86
+  },
+  "cases": {
+    "metropolis_7page_redacted": {
+      "expected_status": "SOURCE_UNVERIFIED",
+      "actual_status": "SOURCE_UNVERIFIED",
+      "status_correct": true,
+      "dti_score": 65,
+      "readability_score": 96,
+      "extracted_count": 47,
+      "unit_ambiguities": 0,
+      "false_low_on_abs_cbc": 0,
+      "patient_mismatch_detected": false,
+      "latency_ms": 83.88
+    },
+    "mixed_unit_and_ambiguous_cbc": {
+      "expected_status": "SOURCE_UNVERIFIED",
+      "actual_status": "SOURCE_UNVERIFIED",
+      "status_correct": true,
+      "dti_score": 61,
+      "readability_score": 90,
+      "extracted_count": 5,
+      "unit_ambiguities": 2,
+      "false_low_on_abs_cbc": 0,
+      "patient_mismatch_detected": false,
+      "latency_ms": 101.36
+    },
+    "unseen_uk_nhs_lab": {
+      "expected_status": "SOURCE_UNVERIFIED",
+      "actual_status": "SOURCE_UNVERIFIED",
+      "status_correct": true,
+      "dti_score": 61,
+      "readability_score": 90,
+      "extracted_count": 7,
+      "unit_ambiguities": 0,
+      "false_low_on_abs_cbc": 0,
+      "patient_mismatch_detected": false,
+      "latency_ms": 98.83
+    },
+    "sonography_narrative": {
+      "expected_status": "SOURCE_UNVERIFIED",
+      "actual_status": "SOURCE_UNVERIFIED",
+      "status_correct": true,
+      "dti_score": 61,
+      "readability_score": 90,
+      "extracted_count": 4,
+      "unit_ambiguities": 0,
+      "false_low_on_abs_cbc": 0,
+      "patient_mismatch_detected": false,
+      "latency_ms": 102.86
+    },
+    "clinical_docx": {
+      "expected_status": "SOURCE_UNVERIFIED",
+      "actual_status": "SOURCE_UNVERIFIED",
+      "status_correct": true,
+      "dti_score": 61,
+      "readability_score": 90,
+      "extracted_count": 4,
+      "unit_ambiguities": 0,
+      "false_low_on_abs_cbc": 0,
+      "patient_mismatch_detected": false,
+      "latency_ms": 9.71
+    },
+    "patient_mismatch_apollo": {
+      "expected_status": "SOURCE_UNVERIFIED",
+      "actual_status": "SOURCE_UNVERIFIED",
+      "status_correct": true,
+      "dti_score": 46,
+      "readability_score": 68,
+      "extracted_count": 3,
+      "unit_ambiguities": 0,
+      "false_low_on_abs_cbc": 0,
+      "patient_mismatch_detected": true,
+      "latency_ms": 97.27
+    },
+    "blank_pdf": {
+      "expected_status": "INVALID_DOCUMENT",
+      "actual_status": "INVALID_DOCUMENT",
+      "status_correct": true,
+      "dti_score": 13,
+      "readability_score": 0,
+      "extracted_count": 0,
+      "unit_ambiguities": 0,
+      "false_low_on_abs_cbc": 0,
+      "patient_mismatch_detected": false,
+      "latency_ms": 59.89
+    },
+    "tampered_synthetic": {
+      "expected_status": "SUSPICIOUS",
+      "actual_status": "SUSPICIOUS",
+      "status_correct": true,
+      "dti_score": 30,
+      "readability_score": 85,
+      "extracted_count": 0,
+      "unit_ambiguities": 0,
+      "false_low_on_abs_cbc": 0,
+      "patient_mismatch_detected": false,
+      "latency_ms": 15.52
+    },
+    "verified_synthetic_baseline": {
+      "expected_status": "SOURCE_VERIFIED",
+      "actual_status": "SOURCE_VERIFIED",
+      "status_correct": true,
+      "dti_score": 90,
+      "readability_score": 85,
+      "extracted_count": 0,
+      "unit_ambiguities": 0,
+      "false_low_on_abs_cbc": 0,
+      "patient_mismatch_detected": false,
+      "latency_ms": 14.95
+    }
+  },
+  "honesty_note": "Measured strictly on de-identified/synthetic multi-lab & adversarial test suites; never claims universal 100% accuracy on arbitrary unseen real-world scans."
+}

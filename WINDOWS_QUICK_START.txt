@@ -1,0 +1,41 @@
+INSURALIFE — WINDOWS QUICK START
+================================
+1) Prerequisites: Python 3.12, Node.js LTS (20+), optional Tesseract OCR & optional Ollama.
+2) Open the InsuraLife_Autonomous_Demo folder in VS Code or PowerShell.
+
+Terminal 1 (Backend — from InsuraLife_Autonomous_Demo):
+    cd backend
+    py -3.12 -m venv .venv
+    .\.venv\Scripts\Activate.ps1
+    pip install -r requirements.txt
+    python make_demo_reports.py
+    python ml/train.py
+    pytest -q
+    uvicorn main:app --reload --host 127.0.0.1 --port 8000
+
+Terminal 2 (Frontend — from InsuraLife_Autonomous_Demo):
+    cd frontend
+    npm install
+    npm run dev
+
+Open http://127.0.0.1:5173
+API Health: http://127.0.0.1:8000/api/health
+API Docs:   http://127.0.0.1:8000/docs
+
+Demo Customer: customer / Demo@123
+Demo Insurer:  insurer  / Demo@123
+(Or use Register on the login screen to create an isolated customer account.)
+
+PowerShell note:
+- If script execution policy blocks Activate.ps1 or npm, run:
+  Set-ExecutionPolicy -Scope Process Bypass
+  (or use .\.venv\Scripts\python.exe and npm.cmd directly).
+
+Optional .env:
+- Copy backend\.env.example to backend\.env (auto-loaded by backend/config.py).
+- Set OLLAMA_MODEL=llama3.2:3b for local LLM phrasing; leave blank for deterministic hybrid RAG.
+
+Demo fixtures: sample-reports/
+Full demo script: docs/JUDGES_DEMO_GUIDE.md
+Model card & metrics: docs/MODEL_CARD_AND_DATASETS.md
+Architecture & API: docs/ARCHITECTURE_AND_API.md

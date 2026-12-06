@@ -1,0 +1,91 @@
+{
+  "evaluation_version": "insuralife_risk_eval_v6",
+  "evaluated_at": "2026-12-04T12:44:59.489314+00:00",
+  "active_model_version": "uci_cvd_v1",
+  "version_mismatch_warnings_count": 0,
+  "heldout_test_metrics_full_13_features": {
+    "roc_auc": 0.8824,
+    "roc_auc_ci95": [
+      0.8228,
+      0.9364
+    ],
+    "pr_auc": 0.8922,
+    "pr_auc_ci95": [
+      0.8284,
+      0.942
+    ],
+    "f1": 0.8354,
+    "precision": 0.8049,
+    "recall": 0.8684,
+    "brier_score": 0.1349,
+    "ece": 0.0858,
+    "n_eval": 138
+  },
+  "heldout_test_metrics_lab_4_features": {
+    "roc_auc": 0.6876,
+    "roc_auc_ci95": [
+      0.606,
+      0.7793
+    ],
+    "pr_auc": 0.7434,
+    "pr_auc_ci95": [
+      0.6286,
+      0.8441
+    ],
+    "f1": 0.6667,
+    "precision": 0.65,
+    "recall": 0.6842,
+    "brier_score": 0.2226,
+    "ece": 0.0661,
+    "n_eval": 138
+  },
+  "subgroup_fairness_audit": {
+    "sex_female": {
+      "n": 26,
+      "positive_rate": 0.2692,
+      "roc_auc": 0.985,
+      "f1": 0.7273,
+      "brier": 0.0753
+    },
+    "sex_male": {
+      "n": 112,
+      "positive_rate": 0.6161,
+      "roc_auc": 0.8514,
+      "f1": 0.8435,
+      "brier": 0.1487
+    },
+    "age_under_50": {
+      "n": 49,
+      "positive_rate": 0.4082,
+      "roc_auc": 0.9552,
+      "f1": 0.8108,
+      "brier": 0.0973
+    },
+    "age_50_to_60": {
+      "n": 56,
+      "positive_rate": 0.4821,
+      "roc_auc": 0.8544,
+      "f1": 0.7619,
+      "brier": 0.1764
+    },
+    "age_over_60": {
+      "n": 33,
+      "positive_rate": 0.8788,
+      "roc_auc": 0.6724,
+      "f1": 0.931,
+      "brier": 0.12
+    }
+  },
+  "runtime_safety_gates": {
+    "full_13_inference_ok": true,
+    "partial_4_lab_inference_ok": true,
+    "insufficient_evidence_abstention_ok": true,
+    "ood_physiological_warning_triggered": true
+  },
+  "limitations": [
+    "Trained on historical UCI Heart Disease clinical cohorts (1988, 920 patients, ~79% male); NOT representative of general Indian health insurance policyholders.",
+    "Predicts angiographic coronary artery disease presence in referred cardiac patients \u2014 NOT actuarial claim probability, morbidity cost, or regulated insurance premium.",
+    "The 4-feature basic lab subset (age, SBP, cholesterol, fasting sugar) has substantially lower discrimination than full 13-feature cardiac workups; partial inputs are flagged honestly.",
+    "No automatic online retraining from unverified user uploads."
+  ]
+}

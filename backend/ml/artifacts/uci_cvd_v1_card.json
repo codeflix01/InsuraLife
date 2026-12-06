@@ -1,0 +1,204 @@
+{
+  "version": "uci_cvd_v1",
+  "trained_at": "2026-12-04T12:44:28.231939+00:00",
+  "selected_model_family": "logistic_regression",
+  "calibration_method": "5-fold sigmoid Platt scaling (CalibratedClassifierCV)",
+  "dataset_summary": {
+    "total_rows_raw": 920,
+    "duplicates_removed": 2,
+    "total_rows_clean": 918,
+    "positive_rate": 0.5534,
+    "missing_fraction_by_feature": {
+      "age": 0.0,
+      "sex": 0.0,
+      "cp": 0.0,
+      "trestbps": 0.0654,
+      "chol": 0.219,
+      "fbs": 0.098,
+      "restecg": 0.0022,
+      "thalach": 0.0599,
+      "exang": 0.0599,
+      "oldpeak": 0.0675,
+      "slope": 0.3344,
+      "ca": 0.6634,
+      "thal": 0.5272
+    },
+    "cohorts": [
+      {
+        "cohort": "cleveland",
+        "filename": "processed.cleveland.data",
+        "rows": 303,
+        "sha256": "a74b7efa387bc9d108d7d0115d831fe9b414b29ae7124f331b622b4efa0427c8",
+        "source_url": "https://archive.ics.uci.edu/ml/machine-learning-databases/heart-disease/processed.cleveland.data",
+        "license": "CC BY 4.0"
+      },
+      {
+        "cohort": "hungarian",
+        "filename": "processed.hungarian.data",
+        "rows": 294,
+        "sha256": "d1ad108f785768cd3d7e82dc522e6f5a61eea93cccfb3a46ee8076f73fc3d796",
+        "source_url": "https://archive.ics.uci.edu/ml/machine-learning-databases/heart-disease/processed.hungarian.data",
+        "license": "CC BY 4.0"
+      },
+      {
+        "cohort": "switzerland",
+        "filename": "processed.switzerland.data",
+        "rows": 123,
+        "sha256": "834a405ccf5b66ab4056bb77794adc8df0b7125186454c0a1d002d33c6c3b314",
+        "source_url": "https://archive.ics.uci.edu/ml/machine-learning-databases/heart-disease/processed.switzerland.data",
+        "license": "CC BY 4.0"
+      },
+      {
+        "cohort": "va_long_beach",
+        "filename": "processed.va.data",
+        "rows": 200,
+        "sha256": "e7c93d8d0d2acdadfa4c5e8de768e2191e7f618b952e29623f1f0d5949ff6b8f",
+        "source_url": "https://archive.ics.uci.edu/ml/machine-learning-databases/heart-disease/processed.va.data",
+        "license": "CC BY 4.0"
+      }
+    ]
+  },
+  "splits": {
+    "train_rows": 642,
+    "val_rows": 138,
+    "test_rows": 138,
+    "strategy": "Stratified by (hospital_cohort, target) after exact-duplicate removal"
+  },
+  "validation_model_comparison": {
+    "logistic_regression": {
+      "roc_auc": 0.8699,
+      "roc_auc_ci95": [
+        0.8099,
+        0.9294
+      ],
+      "pr_auc": 0.8928,
+      "pr_auc_ci95": [
+        0.8154,
+        0.9435
+      ],
+      "f1": 0.8133,
+      "precision": 0.8472,
+      "recall": 0.7821,
+      "brier_score": 0.1438,
+      "ece": 0.0626,
+      "n_eval": 138
+    },
+    "random_forest": {
+      "roc_auc": 0.8682,
+      "roc_auc_ci95": [
+        0.8088,
+        0.9285
+      ],
+      "pr_auc": 0.9022,
+      "pr_auc_ci95": [
+        0.8506,
+        0.9432
+      ],
+      "f1": 0.7947,
+      "precision": 0.8219,
+      "recall": 0.7692,
+      "brier_score": 0.1488,
+      "ece": 0.0916,
+      "n_eval": 138
+    },
+    "gradient_boosting": {
+      "roc_auc": 0.8592,
+      "roc_auc_ci95": [
+        0.8038,
+        0.9185
+      ],
+      "pr_auc": 0.8837,
+      "pr_auc_ci95": [
+        0.8023,
+        0.9335
+      ],
+      "f1": 0.7925,
+      "precision": 0.7778,
+      "recall": 0.8077,
+      "brier_score": 0.1559,
+      "ece": 0.0831,
+      "n_eval": 138
+    }
+  },
+  "heldout_test_metrics_full_13_features": {
+    "roc_auc": 0.8824,
+    "roc_auc_ci95": [
+      0.8228,
+      0.9364
+    ],
+    "pr_auc": 0.8922,
+    "pr_auc_ci95": [
+      0.8284,
+      0.942
+    ],
+    "f1": 0.8354,
+    "precision": 0.8049,
+    "recall": 0.8684,
+    "brier_score": 0.1349,
+    "ece": 0.0858,
+    "n_eval": 138
+  },
+  "heldout_test_metrics_lab_4_features": {
+    "roc_auc": 0.6876,
+    "roc_auc_ci95": [
+      0.606,
+      0.7793
+    ],
+    "pr_auc": 0.7434,
+    "pr_auc_ci95": [
+      0.6286,
+      0.8441
+    ],
+    "f1": 0.6667,
+    "precision": 0.65,
+    "recall": 0.6842,
+    "brier_score": 0.2226,
+    "ece": 0.0661,
+    "n_eval": 138
+  },
+  "subgroup_fairness_audit": {
+    "sex_female": {
+      "n": 26,
+      "positive_rate": 0.2692,
+      "roc_auc": 0.985,
+      "f1": 0.7273,
+      "brier": 0.0753
+    },
+    "sex_male": {
+      "n": 112,
+      "positive_rate": 0.6161,
+      "roc_auc": 0.8514,
+      "f1": 0.8435,
+      "brier": 0.1487
+    },
+    "age_under_50": {
+      "n": 49,
+      "positive_rate": 0.4082,
+      "roc_auc": 0.9552,
+      "f1": 0.8108,
+      "brier": 0.0973
+    },
+    "age_50_to_60": {
+      "n": 56,
+      "positive_rate": 0.4821,
+      "roc_auc": 0.8544,
+      "f1": 0.7619,
+      "brier": 0.1764
+    },
+    "age_over_60": {
+      "n": 33,
+      "positive_rate": 0.8788,
+      "roc_auc": 0.6724,
+      "f1": 0.931,
+      "brier": 0.12
+    }
+  },
+  "limitations_and_intended_use": [
+    "Trained on historical UCI Heart Disease clinical cohorts (1988, 920 patients, ~79% male); NOT representative of general Indian health insurance policyholders.",
+    "Predicts angiographic coronary artery disease presence in referred cardiac patients \u2014 NOT actuarial claim probability, morbidity cost, or regulated insurance premium.",
+    "The 4-feature basic lab subset (age, SBP, cholesterol, fasting sugar) has substantially lower discrimination than full 13-feature cardiac workups; partial inputs are flagged honestly.",
+    "No automatic online retraining from unverified user uploads."
+  ],
+  "artifact_file": "uci_cvd_v1.joblib",
+  "artifact_sha256": "6f703186a1b462c0359737e5aef4859cbf2f8a68e24a857356e882f13951488d"
+}

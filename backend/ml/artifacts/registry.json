@@ -1,0 +1,32 @@
+{
+  "active_version": "uci_cvd_v1",
+  "previous_version": "uci_cvd_logreg_v1",
+  "sklearn_version": "1.9.1",
+  "updated_at": "2026-12-04T12:44:41.567419+00:00",
+  "models": {
+    "uci_cvd_v1": {
+      "version": "uci_cvd_v1",
+      "family": "logistic_regression",
+      "status": "ACTIVE",
+      "artifact_file": "uci_cvd_v1.joblib",
+      "card_file": "uci_cvd_v1_card.json",
+      "test_roc_auc": 0.8824,
+      "test_pr_auc": 0.8922,
+      "test_brier": 0.1349,
+      "lab_subset_roc_auc": 0.6876,
+      "trained_at": "2026-12-04T12:44:28.231939+00:00"
+    },
+    "uci_cvd_logreg_v1": {
+      "version": "uci_cvd_logreg_v1",
+      "family": "logistic_regression",
+      "status": "ROLLBACK_CANDIDATE",
+      "artifact_file": "uci_cvd_logreg_v1.joblib",
+      "card_file": "uci_cvd_v1_card.json",
+      "test_roc_auc": 0.8824,
+      "test_pr_auc": 0.8922,
+      "test_brier": 0.1349,
+      "lab_subset_roc_auc": 0.6876,
+      "trained_at": "2026-12-04T12:44:28.231939+00:00"
+    }
+  }
+}

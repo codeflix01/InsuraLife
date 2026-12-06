@@ -1,0 +1,9 @@
+Demonstration sequence:
+1. Sign in as customer / Demo@123
+2. Upload 01_verified_baseline.pdf with Baseline selected
+3. Upload 02_verified_heart_event.pdf with New health event selected
+4. Submit a claim using the second uploaded report.
+5. Ask the chatbot: Why is my coverage review scheduled?
+6. Test 03_blank_sheet.pdf, 04_unregistered_issuer.pdf, 05_tampered_baseline.pdf and 06_word_unverifiable.docx (no risk update).
+
+ALL DOCUMENTS/LABS/PATIENTS ARE SYNTHETIC.

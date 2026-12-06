@@ -1,0 +1,12 @@
+{
+  "LAB-BASELINE-001": {
+    "issuer_id": "DEMO-LAB-01",
+    "hash": "1b501c969a63fe188e36cc132c14767d02856bf427130c79eeebe21f8b84e3da",
+    "source": "synthetic trusted issuer issuance record (not a real lab verification API)"
+  },
+  "HOSP-CARDIAC-001": {
+    "issuer_id": "DEMO-HOSP-01",
+    "hash": "6c55ce83148f2980f2117ab6f39aae242f76abbcf0604245a8ec5ed240a6ecdd",
+    "source": "synthetic trusted issuer issuance record (not a real lab verification API)"
+  }
+}

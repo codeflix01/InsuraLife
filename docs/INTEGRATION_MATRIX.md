@@ -1,0 +1,14 @@
+# Provider & Integration Matrix (InsuraLife V8.4)
+
+All local offline verification checks execute cleanly with **zero external laboratory or insurer API keys**. External partner connections are strictly modular and report their truthful state:
+
+| Provider / Capability | Current Status | Adapter Module | What It Actually Does Today | Consent & Credential Gate |
+|---|---|---|---|---|
+| **Local All-Labs Offline Forensics & OCR** | `LIVE` (Offline) | `backend/offline_forensics.py`, `backend/document_engine.py` | Real `libqpdf 12.4.2`, OOXML/zip-bomb checks, pixel quality detection (blank/black/dark-theme), `RapidOCR` CPU OCR, `zxing-cpp` QR decode + SSRF guard, PKCS#7 `/Sig` check, SHA-256 receipt | Customer upload consent (`medical:process`); zero PHI sent externally |
+| **Metropolis Healthcare Verification API** | `UNAVAILABLE` (Deferred) | `backend/issuer_verification.py` (`MetropolisIssuerAdapter`) | Recognizes claimed Metropolis affiliation from text or `lims.metropolisindia.com` QR; calls partner API only when `METROPOLIS_VERIFY_API_URL` & `METROPOLIS_VERIFY_API_KEY` are configured | Requires authorized partner agreement + scoped customer consent |
+| **Generic External Lab Verification API** | `UNAVAILABLE` (Deferred) | `backend/issuer_verification.py` (`GenericExternalLabAdapter`) | Reusable adapter for Thyrocare, Dr Lal PathLabs, Agilus, Apollo, or any international lab once `EXTERNAL_ISSUER_API_URL` & `EXTERNAL_ISSUER_API_KEY` are configured | Requires lab partner credentials + explicit consent |
+| **Trusted Issuer PDF PKI CA Bundle** | `UNAVAILABLE` (Optional) | `backend/issuer_verification.py` (`inspect_pdf_digital_signature`) | Validates `/Type /Sig`, `/ByteRange`, PKCS#7 certs; grants `SOURCE_VERIFIED` only if chained to `TRUSTED_ISSUER_CA_BUNDLE` | Operator-configured trusted CA PEM bundle |
+| **ABDM / ABHA HIU Consent Exchange** | `UNAVAILABLE` (Deferred) | `backend/integrations/abdm.py` | Adapter ready; requires `ABDM_CLIENT_ID`, `ABDM_CLIENT_SECRET`, and live patient ABHA consent artefact | ABDM sandbox/production onboarding + explicit patient ABHA consent |
+| **DigiLocker / API Setu** | `UNAVAILABLE` (Deferred) | `backend/integrations/digilocker.py` | Adapter ready for supported DigiLocker-issued documents; never assumes arbitrary lab PDFs are DigiLocker-backed | API Setu registered requester OAuth2 credentials |
+| **NABL Accreditation Directory** | `OFFLINE` (Discovery Only) | `backend/integrations/nabl.py` | Informative entity scope reference only — **never** authenticates individual patient reports | Public directory; non-binding |
+| **Licensed Health Insurer Quote / Issuance / Claims APIs** | `SANDBOX` / `UNAVAILABLE` | `backend/integrations/insurer_provider.py`, `backend/policy_providers.py` | Sandbox catalog & workflow simulation in `PUBLIC_DEMO`; strictly blocked from fake issuance in `PRODUCTION` mode | IRDAI-licensed insurer / TPA partner API integration + explicit customer offer consent |

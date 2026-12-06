@@ -1,0 +1,121 @@
+manifest_version: insuralife_v8
+updated_at: "2026-12-03"
+datasets:
+  - id: uci_heart_disease_cleveland
+    name: "UCI Heart Disease — Cleveland Cohort"
+    official_url: "https://archive.ics.uci.edu/ml/machine-learning-databases/heart-disease/processed.cleveland.data"
+    license: "CC BY 4.0"
+    gated: false
+    tasks: ["cardiovascular_benchmark_classification"]
+    permitted_use: "Research benchmark cardiovascular model reference ONLY; NOT actuarial pricing or clinical diagnosis"
+    version: "1988-uci-v1"
+    local_path: "backend/ml/data/processed.cleveland.data"
+    sha256: "a74b7efa387bc9d108d7d0115d831fe9b414b29ae7124f331b622b4efa0427c8"
+    download_date: "2026-12-02"
+    dataset_card_link: "https://archive.ics.uci.edu/dataset/45/heart+disease"
+    health_privacy_risk: "LOW_DEIDENTIFIED_PUBLIC_BENCHMARK"
+    split_method: "Stratified by (cohort, target) after exact-duplicate removal (70/15/15)"
+    model_consumer: "uci_cvd_v1 (CalibratedClassifierCV sigmoid Platt scaling)"
+    known_limitations: "Historical 1988 referred clinical cohort (~79% male); not representative of general Indian policyholders"
+
+  - id: uci_heart_disease_hungarian
+    name: "UCI Heart Disease — Hungarian Cohort"
+    official_url: "https://archive.ics.uci.edu/ml/machine-learning-databases/heart-disease/processed.hungarian.data"
+    license: "CC BY 4.0"
+    gated: false
+    tasks: ["cardiovascular_benchmark_classification"]
+    permitted_use: "Research benchmark cardiovascular model reference ONLY"
+    version: "1988-uci-v1"
+    local_path: "backend/ml/data/processed.hungarian.data"
+    sha256: "d1ad108f785768cd3d7e82dc522e6f5a61eea93cccfb3a46ee8076f73fc3d796"
+    download_date: "2026-12-02"
+    dataset_card_link: "https://archive.ics.uci.edu/dataset/45/heart+disease"
+    health_privacy_risk: "LOW_DEIDENTIFIED_PUBLIC_BENCHMARK"
+    split_method: "Stratified by (cohort, target) after exact-duplicate removal"
+    model_consumer: "uci_cvd_v1"
+    known_limitations: "Substantial missing values on slope/ca/thal handled via pipeline median imputation"
+
+  - id: uci_heart_disease_switzerland
+    name: "UCI Heart Disease — Switzerland Cohort"
+    official_url: "https://archive.ics.uci.edu/ml/machine-learning-databases/heart-disease/processed.switzerland.data"
+    license: "CC BY 4.0"
+    gated: false
+    tasks: ["cardiovascular_benchmark_classification"]
+    permitted_use: "Research benchmark cardiovascular model reference ONLY"
+    version: "1988-uci-v1"
+    local_path: "backend/ml/data/processed.switzerland.data"
+    sha256: "834a405ccf5b66ab4056bb77794adc8df0b7125186454c0a1d002d33c6c3b314"
+    download_date: "2026-12-02"
+    dataset_card_link: "https://archive.ics.uci.edu/dataset/45/heart+disease"
+    health_privacy_risk: "LOW_DEIDENTIFIED_PUBLIC_BENCHMARK"
+    split_method: "Stratified by (cohort, target) after exact-duplicate removal"
+    model_consumer: "uci_cvd_v1"
+    known_limitations: "Zero-coded cholesterol values cleaned to NaN during preprocessing"
+
+  - id: uci_heart_disease_va_long_beach
+    name: "UCI Heart Disease — VA Long Beach Cohort"
+    official_url: "https://archive.ics.uci.edu/ml/machine-learning-databases/heart-disease/processed.va.data"
+    license: "CC BY 4.0"
+    gated: false
+    tasks: ["cardiovascular_benchmark_classification"]
+    permitted_use: "Research benchmark cardiovascular model reference ONLY"
+    version: "1988-uci-v1"
+    local_path: "backend/ml/data/processed.va.data"
+    sha256: "e7c93d8d0d2acdadfa4c5e8de768e2191e7f618b952e29623f1f0d5949ff6b8f"
+    download_date: "2026-12-02"
+    dataset_card_link: "https://archive.ics.uci.edu/dataset/45/heart+disease"
+    health_privacy_risk: "LOW_DEIDENTIFIED_PUBLIC_BENCHMARK"
+    split_method: "Stratified by (cohort, target) after exact-duplicate removal"
+    model_consumer: "uci_cvd_v1"
+    known_limitations: "Older predominantly male veteran cohort; subgroup AUC documented in model card"
+
+  - id: insuralife_synthetic_multilab_gold
+    name: "InsuraLife De-Identified Multi-Lab & Adversarial Evaluation Fixtures"
+    official_url: "local://backend/tests/fixtures/make_redacted_fixtures.py"
+    license: "Project-Internal-Deidentified-Synthetic"
+    gated: false
+    tasks: ["medical_table_extraction", "cbc_unit_reconciliation", "qr_ssrf_defense", "patient_mismatch_detection"]
+    permitted_use: "Regression testing and multi-lab benchmark evaluation (zero real patient PHI)"
+    version: "v8-2026-12"
+    local_path: "backend/tests/fixtures/make_redacted_fixtures.py"
+    sha256: "DYNAMIC_GENERATED_FIXTURES"
+    download_date: "2026-12-03"
+    dataset_card_link: "docs/DATASET_AND_MODEL_PROVENANCE.md"
+    health_privacy_risk: "ZERO_PHI_SYNTHETIC"
+    split_method: "Held-out unseen lab templates (UK NHS, Sonography, DOCX, Metropolis-style, Apollo mismatch)"
+    model_consumer: "document_engine_v8 + issuer_verification_v8"
+    known_limitations: "De-identified synthetic layouts do not prove universal 100% accuracy on arbitrary handwritten/damaged scans"
+
+  - id: doclaynet_v1_2_reference
+    name: "IBM DocLayNet v1.2 (Optional Public Layout Benchmark)"
+    official_url: "https://huggingface.co/datasets/docling-project/DocLayNet-v1.2"
+    license: "CDLA-Permissive-1.0"
+    gated: true
+    tasks: ["document_layout_segmentation"]
+    permitted_use: "Optional large-scale layout evaluation (skipped by default under --skip-gated due to multi-GB size)"
+    version: "1.2"
+    local_path: "datasets/external/doclaynet"
+    sha256: "REMOTE_OPTIONAL"
+    download_date: "NOT_DOWNLOADED_BY_DEFAULT"
+    dataset_card_link: "https://huggingface.co/datasets/docling-project/DocLayNet-v1.2"
+    health_privacy_risk: "LOW_PUBLIC_CORPUS"
+    split_method: "Official train/val/test"
+    model_consumer: "Optional future fine-tuned layout detector"
+    known_limitations: "General business/financial/scientific documents; does not replace golden medical lab annotations"
+
+  - id: physionet_credentialed_reference
+    name: "PhysioNet Clinical Cohorts (Credentialed Access Required)"
+    official_url: "https://physionet.org/"
+    license: "PhysioNet-Credentialed-Health-Data-License"
+    gated: true
+    tasks: ["future_clinical_validation"]
+    permitted_use: "Requires institutional credentialing & signed DUA; NEVER downloaded automatically"
+    version: "gated"
+    local_path: "datasets/gated/physionet"
+    sha256: "GATED_CREDENTIALED"
+    download_date: "SKIPPED_GATED"
+    dataset_card_link: "https://physionet.org/about/licenses/"
+    health_privacy_risk: "HIGH_DUA_REQUIRED"
+    split_method: "Patient-grouped external validation"
+    model_consumer: "Future externally validated clinical risk models"
+    known_limitations: "Blocked until institutional DUA & ethical approval"

@@ -1,0 +1,10 @@
+# Model Registry & Provenance (InsuraLife V8.4)
+
+| Model / Engine | Status | Version / Artifact | Training / Source Provenance | Measured Evaluation & Explicit Scope Limitations |
+|---|---|---|---|---|
+| **Heart Disease Classifier (`uci_cvd_v1`)** | `LIVE` (Educational Research Only) | `backend/ml/artifacts/uci_cvd_v1.joblib` (`scikit-learn==1.9.1`, `joblib==1.6.0`, `0` version warnings) | UCI Heart Disease 4-cohort public dataset (`cleveland`, `hungarian`, `switzerland`, `va_long_beach`; CC BY 4.0; SHA-256 verified via `scripts/setup_data.py --verify-licenses --verify-hashes`) | Held-out 13-feature ROC-AUC `0.8824`, Brier `0.1349`, ECE `0.0858`; 4-lab ROC-AUC `0.6876`. **NOT** a clinically validated future-heart-attack predictor or actuarial insurance pricing model; strictly labeled provisional / educational screening. |
+| **Fallback Logistic Model (`uci_cvd_logreg_v1`)** | `LIVE` (Rollback Target) | `backend/ml/artifacts/uci_cvd_logreg_v1.joblib` | Same UCI Heart Disease cohorts | Tested via rollback/restore API (`POST /api/ml/rollback`). |
+| **Local CPU OCR (`RapidOCR` ONNX)** | `LIVE` (Offline Local) | `rapidocr-onnxruntime==1.4.4` (`onnxruntime==1.32.0`) | Apache-2.0 licensed PaddleOCR ONNX weights bundled with wheel | Verified live on scanned PNGs, dark-themed scans (via contrast inversion), and image-only Word `.docx` files (`0` external network calls). |
+| **PDF Structural Validator (`libqpdf`)** | `LIVE` (Offline Local) | `pikepdf==10.18.3` (`libqpdf 12.4.2`) | MPL-2.0 / Apache-2.0 | Verified live on valid, encrypted, incremental, and corrupted PDFs. |
+| **QR / Barcode Decoder (`zxing-cpp` + OpenCV)** | `LIVE` (Offline Local) | `zxing-cpp`, `opencv-python-headless==5.1.0.95` | Apache-2.0 | Verified live on Metropolis, Thyrocare, and adversarial lookalike/SSRF/mismatch QR payloads. |
+| **AI-Authorship / Deepfake Forgery Classifier** | `MODEL_NOT_VALIDATED` (Disabled) | None enabled in production decisioning | Public image-forgery benchmarks do not validate medical PDF authenticity | Explicitly disabled to prevent false fraud accusations on templated/OCR medical reports; deterministic checks govern offline status. |

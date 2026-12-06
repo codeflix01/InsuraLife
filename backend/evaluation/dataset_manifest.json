@@ -1,0 +1,39 @@
+{
+  "manifest_version": "insuralife_v6_dataset_manifest",
+  "updated_at": "2026-12-02",
+  "datasets": [
+    {
+      "id": "uci_heart_disease_4cohort",
+      "name": "UCI Heart Disease (Cleveland, Hungarian, Switzerland, VA Long Beach)",
+      "source_url": "https://archive.ics.uci.edu/ml/machine-learning-databases/heart-disease/",
+      "license": "Creative Commons Attribution 4.0 International (CC BY 4.0)",
+      "local_path": "backend/ml/data/processed.{cleveland,hungarian,switzerland,va}.data",
+      "rows_raw": 920,
+      "rows_deduplicated": 918,
+      "target_definition": "Binary angiographic coronary artery disease presence (num > 0)",
+      "permitted_use": "Research benchmark cardiovascular risk model reference ONLY",
+      "prohibited_use": [
+        "Regulated IRDAI actuarial premium pricing",
+        "Standalone clinical diagnosis or medical advice",
+        "Automatic insurance underwriting approval or denial"
+      ],
+      "privacy_and_consent": "Publicly de-identified historical clinical research cohort; zero private InsuraLife customer uploads ingested."
+    },
+    {
+      "id": "insuralife_open_world_doc_benchmark_v6",
+      "name": "InsuraLife De-Identified Multi-Lab & Adversarial Document Evaluation Suite",
+      "source_url": "local://backend/tests/fixtures/make_redacted_fixtures.py",
+      "license": "Project internal synthetic/de-identified test fixtures (MIT/Apache compatible)",
+      "cases": [
+        "7-page Metropolis-structure multi-panel CBC/Biochemistry/Widal/Urine/Page7-Notes PDF (47 observations)",
+        "Mixed-unit & omitted-unit CBC differential regression PDF",
+        "Unseen international UK NHS Clinical Pathology PDF",
+        "Written sonography/ultrasound narrative PDF",
+        "Unverified clinical DOCX table",
+        "Patient mismatch PDF",
+        "Blank sheet PDF, tampered synthetic HMAC PDF, verified synthetic baseline PDF"
+      ],
+      "privacy_and_consent": "100% synthetic/de-identified fixtures; zero real patient PHI committed or included in training/evaluation artifacts."
+    }
+  ]
+}

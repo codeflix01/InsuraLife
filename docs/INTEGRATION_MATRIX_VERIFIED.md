@@ -1,0 +1,15 @@
+# InsuraLife V6 — Verified External Integration Matrix & Partner Roadmap
+
+**Live Documentation Audit Date:** 2026-12-02
+
+| Integration | Official Portal / Docs | Adapter Module | Current Status | Credentials Required | Honest Capability & Boundary |
+|---|---|---|---|---|---|
+| **Policy Wording Knowledge Base (Hybrid RAG)** | Local `knowledge-base/*.md` | `backend/retrieval.py` | `LIVE_TESTED` | None | Grounded TF-IDF + lexical retrieval with source citations & prompt-injection guards |
+| **DigiLocker / API Setu (Requester OAuth2 + PKCE)** | `https://apisetu.gov.in/` | `backend/integrations/digilocker.py` | `UNCONFIGURED` | `DIGILOCKER_CLIENT_ID`, `DIGILOCKER_CLIENT_SECRET`, `DIGILOCKER_REDIRECT_URI` | Implements OAuth2+OIDC+PKCE requester flow; requires API Setu partner approval. Not all private lab/policy PDFs exist in DigiLocker |
+| **ABDM / ABHA HIE-CM (HIU v3 Consent)** | `https://sandbox.abdm.gov.in/` | `backend/integrations/abdm.py` | `UNCONFIGURED` | `ABDM_CLIENT_ID`, `ABDM_CLIENT_SECRET`, `ABDM_ENV` | Implements HIU `/v3/consent-requests/init` payload contract; requires NHA ABDM Sandbox Milestone 3 onboarding & explicit patient consent |
+| **NABL Lab Accreditation Directory** | `https://nabl-india.org/` | `backend/integrations/nabl.py` | `NOT_PUBLIC_API` (`UNCONFIGURED`) | `NABL_DIRECTORY_SNAPSHOT_PATH` | Entity accreditation scope discovery ONLY — NEVER authenticates individual uploaded lab reports |
+| **Direct Lab Issuer Verification (Metropolis / Others)** | Partner-specific | `backend/verification.py` | `SANDBOX_TESTED` (synthetic fixtures only) / `UNCONFIGURED` (real labs) | `EXTERNAL_ISSUER_API_URL` | Real lab reports return `CONTENT_RECOGNIZED_AUTHENTICITY_PENDING` (`UNAVAILABLE`) until live authorized lab API/PKI is provisioned |
+| **Licensed Insurer / Aggregator Product & Issuance API** | Partner-specific / `https://irdai.gov.in/` | `backend/integrations/insurer_provider.py`, `backend/policy_providers.py` | `SANDBOX_TESTED` (`PUBLIC_DEMO`/`SANDBOX`) / `UNCONFIGURED` (`PRODUCTION`) | `INSURER_PROVIDER_API_URL`, `INSURER_PROVIDER_API_KEY`, `INSURER_WEBHOOK_SECRET` | Enforces `activate_policy()` exact-offer consent + HMAC-signed `ISSUED` reply; sandbox confirmation disabled (`403`) in `PRODUCTION` |
+| **Bima Sugam (BSIF)** | `https://bimasugam.co.in/` | Planned adapter | `LEGAL_REVIEW_PENDING` / `NOT_PUBLIC_API` | Regulated BSIF participant authorization | Not an open public developer API; requires licensed insurer/intermediary onboarding |
+| **Claims / TPA Gateway** | Partner-specific | `backend/integrations/claims_tpa.py` | `UNCONFIGURED` | `CLAIMS_TPA_API_URL`, `CLAIMS_TPA_API_KEY` | Claims Agent extracts bills & prepares draft packets locally; never fabricates claim approval/settlement |
+| **Telephony / SMS / Malware AV / Ollama** | Provider-specific | `backend/connectors.py` | `UNCONFIGURED` | `TELEPHONY_PROVIDER`, `MALWARE_SCAN_CMD`, `OLLAMA_MODEL`, `STT_PROVIDER` | Graceful local fallbacks (`REQUESTED` tickets, static PDF/DOCX hygiene, deterministic RAG, browser Web Speech API) |
