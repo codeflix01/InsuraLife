@@ -510,6 +510,7 @@ class VoiceCallSessionBody(BaseModel):
 # -------------------------- Health & Auth Routes --------------------------
 
 @app.get("/api/health")
+@app.head("/api/health", include_in_schema=False)
 def health():
     reg = get_registry()
     return {
@@ -3912,6 +3913,7 @@ if (FRONTEND_DIST / "assets").is_dir():
 
 
 @app.get("/", include_in_schema=False)
+@app.head("/", include_in_schema=False)
 def serve_spa_root():
     index_file = FRONTEND_DIST / "index.html"
     if index_file.is_file():

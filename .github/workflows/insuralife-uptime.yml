@@ -1,0 +1,61 @@
+name: InsuraLife submission uptime check
+
+on:
+  schedule:
+    # Temporary judging window: 30 December – 6 January (UTC).
+    - cron: '7,17,27,37,47,57 * 30-31 12 *'
+    - cron: '7,17,27,37,47,57 * 1-6 1 *'
+  workflow_dispatch:
+
+# No repository write permissions, credentials, or paid runners required.
+permissions: {}
+
+concurrency:
+  group: insuralife-submission-uptime
+  cancel-in-progress: false
+
+jobs:
+  check:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify the live public app and API
+        shell: bash
+        env:
+          BASE_URL: https://insuralife-app.onrender.com
+          MONITOR_UNTIL_UTC: '2027-01-06T13:10:39Z'
+        run: |
+          set -euo pipefail
+          if [[ $(date -u +%s) -ge $(date -u -d "$MONITOR_UNTIL_UTC" +%s) ]]; then
+            echo "Judging-window monitoring has expired. No requests sent."
+            exit 0
+          fi
+
+          # The free service can take about a minute to wake up.
+          healthy=false
+          for attempt in 1 2 3; do
+            if health=$(curl --fail --silent --show-error --max-time 65 "$BASE_URL/api/health") &&
+               python3 -c 'import json, sys; assert json.load(sys.stdin)["ok"] is True' <<< "$health" 2>/dev/null; then
+              healthy=true
+              break
+            fi
+            echo "Health check attempt $attempt did not return healthy JSON."
+            if [[ "$attempt" -lt 3 ]]; then sleep 5; fi
+          done
+          if [[ "$healthy" != true ]]; then
+            echo "::error::InsuraLife API health check failed."
+            exit 1
+          fi
+
+          root_status=$(curl --silent --show-error --max-time 30 --output /tmp/insuralife-root.html --write-out '%{http_code}' "$BASE_URL/")
+          head_status=$(curl --silent --show-error --max-time 30 --head --output /dev/null --write-out '%{http_code}' "$BASE_URL/")
+          if [[ "$root_status" != 200 ]] || ! grep -Fq 'id="root"' /tmp/insuralife-root.html; then
+            echo "::error::InsuraLife frontend check failed (HTTP $root_status)."
+            exit 1
+          fi
+          if [[ "$head_status" != 200 ]]; then
+            echo "::error::InsuraLife root HEAD check failed (HTTP $head_status)."
+            exit 1
+          fi
+          echo "InsuraLife API, frontend GET and root HEAD checks passed."
