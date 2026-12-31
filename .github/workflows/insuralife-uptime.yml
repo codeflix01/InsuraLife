@@ -2,9 +2,10 @@ name: InsuraLife submission uptime check
 
 on:
   schedule:
-    # Temporary judging window: 30 December – 6 January (UTC).
-    - cron: '7,17,27,37,47,57 * 30-31 12 *'
-    - cron: '7,17,27,37,47,57 * 1-6 1 *'
+    # OpenVerse '26 hackathon 16-day evaluation window (31 Dec 2026 – 16 Jan 2027 UTC).
+    # Hourly cadence verifies genuine cold-start recovery without exhausting Render's 750h/mo free pool (~90h over 15 days).
+    - cron: '17 * 31 12 *'
+    - cron: '17 * 1-16 1 *'
   workflow_dispatch:
 
 # No repository write permissions, credentials, or paid runners required.
@@ -24,7 +25,7 @@ jobs:
         shell: bash
         env:
           BASE_URL: https://insuralife-app.onrender.com
-          MONITOR_UNTIL_UTC: '2027-01-06T13:10:39Z'
+          MONITOR_UNTIL_UTC: '2027-01-16T23:59:59Z'
         run: |
           set -euo pipefail
           if [[ $(date -u +%s) -ge $(date -u -d "$MONITOR_UNTIL_UTC" +%s) ]]; then

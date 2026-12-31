@@ -124,6 +124,10 @@ def test_uptime_workflow_hardening():
     # PyYAML parses bare `on:` as boolean True unless quoted
     triggers = wf.get("on") or wf.get(True)
     assert triggers and "schedule" in triggers and "workflow_dispatch" in triggers
+    crons = [item["cron"] for item in triggers["schedule"]]
+    assert "17 * 1-16 1 *" in crons
+    step_env = wf["jobs"]["check"]["steps"][0]["env"]
+    assert step_env["MONITOR_UNTIL_UTC"] >= "2027-01-15T00:00:00Z"
     script = wf["jobs"]["check"]["steps"][0]["run"]
     assert "max_attempts=6" in script
     assert "backoff_seconds=(5 10 20 35 45)" in script
