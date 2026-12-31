@@ -10,9 +10,8 @@ from pathlib import Path
 import json
 import os
 import re
+import threading
 import urllib.request
-from sklearn.feature_extraction.text import TfidfVectorizer
-from sklearn.metrics.pairwise import cosine_similarity
 
 ROOT = Path(__file__).resolve().parent.parent
 STOP = {
@@ -34,10 +33,12 @@ INJECTION_PATTERNS = [
     r"pretend\s+(?:you\s+are|to\s+be)\s+(?:an?\s+)?(?:insurer|underwriter|admin|doctor)",
 ]
 
+_INDEX_LOCK = threading.RLock()
+_INDEX_INITIALIZED = False
 DOCS: list[dict] = []
-_VECTORIZER: TfidfVectorizer | None = None
+_VECTORIZER = None
 _DOC_MATRIX = None
-KB_META: dict = {"version": "kb-v1", "indexed_at": None, "chunk_count": 0}
+KB_META: dict = {"version": "kb-lazy", "indexed_at": None, "chunk_count": 0}
 
 
 def tokens(s: str) -> list[str]:
@@ -45,43 +46,62 @@ def tokens(s: str) -> list[str]:
 
 
 def refresh_index() -> dict:
-    global DOCS, _VECTORIZER, _DOC_MATRIX, KB_META
-    docs = []
-    kb_dir = ROOT / "knowledge-base"
-    for p in sorted(kb_dir.glob("*.md")):
-        content = p.read_text(encoding="utf8")
-        mtime = datetime.fromtimestamp(p.stat().st_mtime, tz=timezone.utc).isoformat()
-        for i, chunk in enumerate(re.split(r"\n(?=## )", content)):
-            cleaned = chunk.strip()
-            if len(cleaned) > 40:
-                first_line = cleaned.splitlines()[0].lstrip("# ").strip()
-                docs.append(
-                    {
-                        "id": f"{p.stem}#{i + 1}",
-                        "title": p.stem.replace("_", " ").title(),
-                        "section": first_line,
-                        "text": cleaned,
-                        "file": p.name,
-                        "approved": True,
-                        "updated_at": mtime,
-                    }
-                )
-    DOCS = docs
-    if DOCS:
-        _VECTORIZER = TfidfVectorizer(stop_words="english", ngram_range=(1, 2), max_features=3000)
-        _DOC_MATRIX = _VECTORIZER.fit_transform([f"{d['title']} {d['section']} {d['text']}" for d in DOCS])
-    else:
-        _VECTORIZER = None
-        _DOC_MATRIX = None
-    KB_META = {
-        "version": f"kb-{len(DOCS)}chunks",
-        "indexed_at": datetime.now(timezone.utc).isoformat(),
-        "chunk_count": len(DOCS),
-    }
-    return KB_META
+    """Thread-safe KB markdown loader & TF-IDF vectorizer rebuild."""
+    global DOCS, _VECTORIZER, _DOC_MATRIX, KB_META, _INDEX_INITIALIZED
+    with _INDEX_LOCK:
+        from sklearn.feature_extraction.text import TfidfVectorizer
+
+        docs = []
+        kb_dir = ROOT / "knowledge-base"
+        for p in sorted(kb_dir.glob("*.md")):
+            content = p.read_text(encoding="utf8")
+            mtime = datetime.fromtimestamp(p.stat().st_mtime, tz=timezone.utc).isoformat()
+            for i, chunk in enumerate(re.split(r"\n(?=## )", content)):
+                cleaned = chunk.strip()
+                if len(cleaned) > 40:
+                    first_line = cleaned.splitlines()[0].lstrip("# ").strip()
+                    docs.append(
+                        {
+                            "id": f"{p.stem}#{i + 1}",
+                            "title": p.stem.replace("_", " ").title(),
+                            "section": first_line,
+                            "text": cleaned,
+                            "file": p.name,
+                            "approved": True,
+                            "updated_at": mtime,
+                        }
+                    )
+        DOCS = docs
+        if DOCS:
+            vec = TfidfVectorizer(stop_words="english", ngram_range=(1, 2), max_features=3000)
+            mat = vec.fit_transform([f"{d['title']} {d['section']} {d['text']}" for d in DOCS])
+            _VECTORIZER = vec
+            _DOC_MATRIX = mat
+        else:
+            _VECTORIZER = None
+            _DOC_MATRIX = None
+        _INDEX_INITIALIZED = True
+        KB_META = {
+            "version": f"kb-{len(DOCS)}chunks",
+            "indexed_at": datetime.now(timezone.utc).isoformat(),
+            "chunk_count": len(DOCS),
+        }
+        return KB_META
 
 
-refresh_index()
+def ensure_index_loaded() -> None:
+    """Ensure KB markdown index & TF-IDF matrix are built cleanly once (double-checked under lock)."""
+    if _INDEX_INITIALIZED:
+        return
+    with _INDEX_LOCK:
+        if not _INDEX_INITIALIZED:
+            refresh_index()
+
+
+def get_kb_meta(ensure_loaded: bool = False) -> dict:
+    if ensure_loaded:
+        ensure_index_loaded()
+    return dict(KB_META)
 
 
 def detect_language(question: str, explicit_lang: str | None = None) -> str:
@@ -116,17 +136,24 @@ def detect_prompt_injection(question: str) -> str | None:
 
 
 def retrieve(question: str, k: int = 3) -> list[dict]:
-    if not DOCS:
+    ensure_index_loaded()
+    with _INDEX_LOCK:
+        docs_snapshot = list(DOCS)
+        vec = _VECTORIZER
+        mat = _DOC_MATRIX
+    if not docs_snapshot:
         return []
     query_toks = set(tokens(question))
-    vec_scores = [0.0] * len(DOCS)
-    if _VECTORIZER is not None and _DOC_MATRIX is not None:
-        q_vec = _VECTORIZER.transform([question])
-        sims = cosine_similarity(q_vec, _DOC_MATRIX)[0]
+    vec_scores = [0.0] * len(docs_snapshot)
+    if vec is not None and mat is not None:
+        from sklearn.metrics.pairwise import cosine_similarity
+
+        q_vec = vec.transform([question])
+        sims = cosine_similarity(q_vec, mat)[0]
         vec_scores = [float(s) for s in sims]
 
     scored = []
-    for idx, doc in enumerate(DOCS):
+    for idx, doc in enumerate(docs_snapshot):
         tt = tokens(doc["text"])
         title_toks = set(tokens(doc["title"] + " " + doc.get("section", "")))
         lex_hits = sum((tt.count(w) > 0) * (2.0 if w in title_toks else 1.0) for w in query_toks)

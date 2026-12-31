@@ -39,3 +39,10 @@ InsuraLife V5 is **application-complete, security-hardened, and verified end-to-
 3. Connect licensed insurer/aggregator product & issuance APIs (`INSURER_PROVIDER_API_URL`, `INSURER_PROVIDER_API_KEY`).
 4. Connect authorized diagnostic laboratory provenance APIs (`EXTERNAL_ISSUER_API_URL`) or issuer PKI certificates.
 5. Configure ClamAV/AV scanning (`MALWARE_SCAN_CMD`), consented telephony (`TELEPHONY_PROVIDER`), HTTPS reverse proxy, and DPDP/IRDAI legal compliance sign-off.
+
+---
+
+## Free-Tier Availability & Uptime Architecture
+- **Fast Cold Boot**: Heavy ML (`scikit-learn`, `pandas`), TF-IDF indexing (`retrieval.py`), `RapidOCR`/forensics (`verification.py`), PDF reporting (`reportlab`), and `PyMuPDF` synthetic helpers are lazy-loaded behind `threading.RLock()` guards so uvicorn binds `$PORT` quickly while keeping first-request safety.
+- **Real Readiness Endpoint**: `GET` / `HEAD /api/health` verifies SQLite connectivity (`SELECT 1` and `users` query), writable `state_dir` probe, ML registry metadata, KB status, and frontend SPA bundle status, returning HTTP `503` on database or storage failures.
+- **Resilient Uptime Monitoring**: `.github/workflows/insuralife-uptime.yml` uses 6 attempts with exponential backoff (`5s, 10s, 20s, 35s, 45s`, `--max-time 75`), verbose curl/HTTP error reporting, and full readiness assertions on `/api/health`, `GET /`, `HEAD /`, and `HEAD /api/health`. Because GitHub Actions cron triggers can experience multi-hour scheduling delays, pair it with an independent free external monitor (e.g., UptimeRobot or cron-job.org at 5-10 min intervals against `https://insuralife-app.onrender.com/api/health`) rather than relying exclusively on GitHub Actions scheduling to keep Render Free Tier warm.

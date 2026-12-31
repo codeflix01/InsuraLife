@@ -8,6 +8,7 @@ Implements the exact V6 reference contract with concrete SQLite-backed adapters:
 """
 from __future__ import annotations
 import json
+import threading
 import time
 import uuid
 from pathlib import Path
@@ -29,7 +30,14 @@ from agent_runtime.state import (
 from agent_runtime.tools import sanitize_untrusted_document_text
 from db import Database, now_iso
 from engine import preliminary_screening_insight
-from verification import inspect_document
+
+_VERIFICATION_INIT_LOCK = threading.RLock()
+
+
+def _lazy_inspect_document():
+    with _VERIFICATION_INIT_LOCK:
+        from verification import inspect_document
+        return inspect_document
 
 
 class Repo(Protocol):
@@ -258,7 +266,8 @@ class OpenWorldMedicalExtractor:
         if doc["verification"]:
             ver = json.loads(doc["verification"])
         elif fp.exists():
-            ver = inspect_document(
+            inspect_fn = _lazy_inspect_document()
+            ver = inspect_fn(
                 fp.read_bytes(),
                 doc["filename"],
                 expected_patient=(user["patient_id"] if user else "DEMO-24") or "DEMO-24",

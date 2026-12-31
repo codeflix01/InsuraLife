@@ -19,8 +19,6 @@ import hashlib
 import re
 from typing import Any
 
-import pymupdf
-
 _SYNTHETIC_MARKER_RE = re.compile(
     r"\b("
     r"synthetic\s+test\s+data|"
@@ -73,6 +71,7 @@ def is_explicitly_marked_synthetic_pdf(data: bytes) -> tuple[bool, str]:
     if not data or not data.startswith(b"%PDF"):
         return False, ""
     try:
+        import pymupdf
         doc = pymupdf.open(stream=data, filetype="pdf")
         full = "\n".join(page.get_text("text") for page in doc)
         doc.close()
@@ -149,6 +148,7 @@ def extract_synthetic_demo_report(
         raise ValueError("Synthetic Demo Analysis only supports readable PDF test reports.")
 
     try:
+        import pymupdf
         doc = pymupdf.open(stream=data, filetype="pdf")
         pages_text = [pg.get_text("text") for pg in doc]
         doc.close()

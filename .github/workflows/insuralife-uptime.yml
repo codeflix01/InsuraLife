@@ -32,30 +32,77 @@ jobs:
             exit 0
           fi
 
-          # The free service can take about a minute to wake up.
+          # Free Render instances take ~45s+ on cold wake-up; use exponential backoff across 6 attempts.
+          max_attempts=6
+          backoff_seconds=(5 10 20 35 45)
           healthy=false
-          for attempt in 1 2 3; do
-            if health=$(curl --fail --silent --show-error --max-time 65 "$BASE_URL/api/health") &&
-               python3 -c 'import json, sys; assert json.load(sys.stdin)["ok"] is True' <<< "$health" 2>/dev/null; then
-              healthy=true
-              break
+
+          for attempt in $(seq 1 "$max_attempts"); do
+            rm -f /tmp/insuralife-health.json /tmp/insuralife-health.err
+            curl_rc=0
+            curl_meta=$(curl --silent --show-error \
+              --connect-timeout 15 --max-time 75 \
+              --output /tmp/insuralife-health.json \
+              --write-out '%{http_code} %{time_total}' \
+              "$BASE_URL/api/health" 2>/tmp/insuralife-health.err) || curl_rc=$?
+
+            http_code=$(awk '{print $1}' <<< "${curl_meta:-000 0}")
+            elapsed=$(awk '{print $2}' <<< "${curl_meta:-000 0}")
+            echo "[$(date -u +%FT%TZ)] Attempt $attempt/$max_attempts: GET /api/health -> HTTP=$http_code curl_rc=$curl_rc time=${elapsed}s"
+
+            if [[ "$curl_rc" -eq 0 && "$http_code" == "200" ]]; then
+              if python3 -c 'import json; d = json.load(open("/tmp/insuralife-health.json", encoding="utf-8")); c = d.get("checks") or {}; assert d.get("ok") is True and d.get("ready") is True and c.get("database") == "ok" and c.get("state_dir") == "ok", d; print("Readiness verified:", "ok=", d["ok"], "ready=", d["ready"], "uptime=", d.get("uptime_seconds"), "checks=", c)'; then
+                healthy=true
+                break
+              else
+                echo "Health payload failed readiness assertions: $(head -c 400 /tmp/insuralife-health.json 2>/dev/null || true)"
+              fi
+            else
+              if [[ -s /tmp/insuralife-health.err ]]; then
+                echo "curl stderr: $(tr '\n' ' ' < /tmp/insuralife-health.err)"
+              fi
+              if [[ -s /tmp/insuralife-health.json ]]; then
+                echo "HTTP $http_code response snippet: $(head -c 300 /tmp/insuralife-health.json 2>/dev/null || true)"
+              fi
             fi
-            echo "Health check attempt $attempt did not return healthy JSON."
-            if [[ "$attempt" -lt 3 ]]; then sleep 5; fi
+
+            if [[ "$attempt" -lt "$max_attempts" ]]; then
+              wait_s="${backoff_seconds[$((attempt - 1))]}"
+              echo "Waiting ${wait_s}s before retry..."
+              sleep "$wait_s"
+            fi
           done
+
           if [[ "$healthy" != true ]]; then
-            echo "::error::InsuraLife API health check failed."
+            echo "::error::InsuraLife API readiness check failed after $max_attempts attempts."
             exit 1
           fi
 
-          root_status=$(curl --silent --show-error --max-time 30 --output /tmp/insuralife-root.html --write-out '%{http_code}' "$BASE_URL/")
-          head_status=$(curl --silent --show-error --max-time 30 --head --output /dev/null --write-out '%{http_code}' "$BASE_URL/")
-          if [[ "$root_status" != 200 ]] || ! grep -Fq 'id="root"' /tmp/insuralife-root.html; then
-            echo "::error::InsuraLife frontend check failed (HTTP $root_status)."
+          root_meta=$(curl --silent --show-error --connect-timeout 15 --max-time 30 \
+            --output /tmp/insuralife-root.html --write-out '%{http_code} %{time_total}' "$BASE_URL/")
+          root_status=$(awk '{print $1}' <<< "$root_meta")
+          root_time=$(awk '{print $2}' <<< "$root_meta")
+
+          head_meta=$(curl --silent --show-error --connect-timeout 15 --max-time 30 \
+            --head --output /dev/null --write-out '%{http_code} %{time_total}' "$BASE_URL/")
+          head_status=$(awk '{print $1}' <<< "$head_meta")
+          head_time=$(awk '{print $2}' <<< "$head_meta")
+
+          head_api_meta=$(curl --silent --show-error --connect-timeout 15 --max-time 30 \
+            --head --output /dev/null --write-out '%{http_code} %{time_total}' "$BASE_URL/api/health")
+          head_api_status=$(awk '{print $1}' <<< "$head_api_meta")
+          head_api_time=$(awk '{print $2}' <<< "$head_api_meta")
+
+          if [[ "$root_status" != "200" ]] || ! grep -Fq 'id="root"' /tmp/insuralife-root.html; then
+            echo "::error::InsuraLife frontend GET / check failed (HTTP $root_status, time=${root_time}s)."
             exit 1
           fi
-          if [[ "$head_status" != 200 ]]; then
-            echo "::error::InsuraLife root HEAD check failed (HTTP $head_status)."
+          if [[ "$head_status" != "200" ]]; then
+            echo "::error::InsuraLife root HEAD / check failed (HTTP $head_status, time=${head_time}s)."
             exit 1
           fi
-          echo "InsuraLife API, frontend GET and root HEAD checks passed."
+          if [[ "$head_api_status" != "200" ]]; then
+            echo "::error::InsuraLife API HEAD /api/health check failed (HTTP $head_api_status, time=${head_api_time}s)."
+            exit 1
+          fi
+          echo "InsuraLife uptime verification passed (health=${elapsed}s, GET /=${root_time}s, HEAD /=${head_time}s, HEAD /api/health=${head_api_time}s)."

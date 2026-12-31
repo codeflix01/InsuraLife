@@ -24,6 +24,7 @@ import json
 import os
 import re
 import secrets
+import threading
 import time
 import uuid
 
@@ -87,10 +88,55 @@ from india_rules_engine import (
     refresh_insurer_product_sources,
     validate_official_insurer_url,
 )
+_BOOT_MONO = time.monotonic()
+_DOC_LOAD_LOCK = threading.RLock()
+_RAPID_OCR_WARMED = False
+_INSPECT_DOCUMENT_FN = None
+_EXTRACT_EXISTING_POLICY_FN = None
+_EXTRACT_CLAIM_PACKET_FN = None
+
+
+def _get_inspect_document():
+    """Thread-safe lazy loader for document verification & offline OCR singletons."""
+    global _INSPECT_DOCUMENT_FN, _RAPID_OCR_WARMED
+    if _INSPECT_DOCUMENT_FN is not None and _RAPID_OCR_WARMED:
+        return _INSPECT_DOCUMENT_FN
+    with _DOC_LOAD_LOCK:
+        if _INSPECT_DOCUMENT_FN is None:
+            from verification import inspect_document as _inspect_fn
+
+            _INSPECT_DOCUMENT_FN = _inspect_fn
+        if not _RAPID_OCR_WARMED:
+            try:
+                import offline_forensics
+
+                offline_forensics._get_rapid_ocr()
+            except Exception:
+                pass
+            _RAPID_OCR_WARMED = True
+    return _INSPECT_DOCUMENT_FN
+
+
+def _get_policy_extractors():
+    """Thread-safe lazy loader for policy/claim document extraction helpers."""
+    global _EXTRACT_EXISTING_POLICY_FN, _EXTRACT_CLAIM_PACKET_FN
+    if _EXTRACT_EXISTING_POLICY_FN is not None and _EXTRACT_CLAIM_PACKET_FN is not None:
+        return _EXTRACT_EXISTING_POLICY_FN, _EXTRACT_CLAIM_PACKET_FN
+    with _DOC_LOAD_LOCK:
+        if _EXTRACT_EXISTING_POLICY_FN is None or _EXTRACT_CLAIM_PACKET_FN is None:
+            from policy_document_extractor import (
+                extract_claim_evidence_packet as _claim_fn,
+                extract_existing_policy_document as _policy_fn,
+            )
+
+            _EXTRACT_EXISTING_POLICY_FN = _policy_fn
+            _EXTRACT_CLAIM_PACKET_FN = _claim_fn
+    return _EXTRACT_EXISTING_POLICY_FN, _EXTRACT_CLAIM_PACKET_FN
+
+
 from ml.inference import predict_cardiac_risk
 from ml.registry import get_registry, rollback_model
 from orchestrator import WorkflowOrchestrator
-from policy_document_extractor import extract_claim_evidence_packet, extract_existing_policy_document
 from policy_providers import build_versioned_provider_catalog, get_provider_status
 from policy_workflow import (
     create_review_application,
@@ -103,8 +149,7 @@ from policy_workflow import (
     resolve_appeal,
     submit_appeal,
 )
-from retrieval import KB_META, answer, refresh_index
-from verification import inspect_document
+from retrieval import answer, get_kb_meta, refresh_index
 
 SETTINGS = load_settings()
 DATABASE = Database(SETTINGS)
@@ -512,19 +557,54 @@ class VoiceCallSessionBody(BaseModel):
 @app.get("/api/health")
 @app.head("/api/health", include_in_schema=False)
 def health():
+    checks: dict[str, str] = {}
+    try:
+        with DATABASE.connect() as con:
+            con.execute("SELECT 1").fetchone()
+            con.execute("SELECT COUNT(*) FROM users").fetchone()
+        checks["database"] = "ok"
+    except Exception as exc:
+        checks["database"] = f"error: {type(exc).__name__}"
+
+    probe_file = Path(SETTINGS.state_dir) / f".health_{os.getpid()}_{uuid.uuid4().hex}"
+    try:
+        if not Path(SETTINGS.state_dir).is_dir():
+            Path(SETTINGS.state_dir).mkdir(parents=True, exist_ok=True)
+        probe_file.write_bytes(b"1")
+        checks["state_dir"] = "ok"
+    except Exception as exc:
+        checks["state_dir"] = f"error: {type(exc).__name__}"
+    finally:
+        try:
+            probe_file.unlink(missing_ok=True)
+        except OSError:
+            pass
+
+    checks["frontend_spa"] = "ready" if (FRONTEND_DIST / "index.html").is_file() else "not_built"
     reg = get_registry()
-    return {
-        "ok": True,
+    kb = get_kb_meta(ensure_loaded=False)
+    checks["ml_registry"] = "ok" if reg.get("available") else "unavailable"
+    checks["knowledge_base"] = "indexed" if kb.get("indexed_at") else "lazy"
+
+    ready = checks["database"] == "ok" and checks["state_dir"] == "ok"
+    payload = {
+        "ok": ready,
+        "ready": ready,
         "system": "InsuraLife decision-support platform",
         "version": "5.0.0",
         "environment": SETTINGS.env,
         "mode": SETTINGS.mode,
         "demo_mode": SETTINGS.demo_mode,
         "sandbox_provider_enabled": SETTINGS.sandbox_provider_enabled,
+        "uptime_seconds": round(max(0.0, time.monotonic() - _BOOT_MONO), 2),
         "ml_model_available": reg.get("available", False),
         "ml_active_version": reg.get("active_version"),
+        "checks": checks,
         "note": "Synthetic/sandbox mode; not insurer-authorized or clinically approved." if SETTINGS.mode != "PRODUCTION" else "Production mode.",
     }
+    if not ready:
+        return JSONResponse(status_code=503, content=payload)
+    return payload
 
 
 @app.post("/api/login")
@@ -1286,6 +1366,7 @@ async def extract_existing_policy_pdf(file: UploadFile = File(...), user: dict =
     if len(data) > SETTINGS.max_upload_bytes:
         raise HTTPException(413, "File exceeds 10MB")
     try:
+        extract_existing_policy_document, _ = _get_policy_extractors()
         extracted = extract_existing_policy_document(
             data,
             file.filename or "policy.pdf",
@@ -2118,6 +2199,7 @@ async def upload_report(purpose: str = Form(...), file: UploadFile = File(...), 
             )
 
     try:
+        inspect_document = _get_inspect_document()
         result = inspect_document(
             data,
             file.filename or "unknown",
@@ -2596,6 +2678,7 @@ def reanalyze_report(doc_id: str, user: dict = Depends(customer)):
         raise HTTPException(404, "Stored document file no longer exists on disk")
     data = fp.read_bytes()
     try:
+        inspect_document = _get_inspect_document()
         refreshed = inspect_document(
             data,
             d["filename"],
@@ -2826,6 +2909,7 @@ async def extract_claim_packet(
             (user["id"], sha),
         ).fetchone()
     try:
+        _, extract_claim_evidence_packet = _get_policy_extractors()
         packet = extract_claim_evidence_packet(
             data,
             fname,
@@ -2840,6 +2924,7 @@ async def extract_claim_packet(
     patient_mismatch = bool(packet.get("patient_mismatch_detected"))
     qr_conflict = False
     try:
+        inspect_document = _get_inspect_document()
         doc_check = inspect_document(
             data,
             fname,
@@ -3802,7 +3887,7 @@ def orchestrator_traces(user: dict = Depends(user_from_token)):
 
 @app.get("/api/connectors/status")
 def connectors_status(user: dict = Depends(user_from_token)):
-    return get_connectors_status(SETTINGS, kb_meta=KB_META)
+    return get_connectors_status(SETTINGS, kb_meta=get_kb_meta(ensure_loaded=True))
 
 
 @app.get("/api/workflows/runs")

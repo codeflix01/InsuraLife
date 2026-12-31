@@ -75,3 +75,10 @@ InsuraLife is an independent health-insurance decision companion (not an IRDAI-l
 - To politely re-verify official insurer domain availability and update `last_checked_at`, call `POST /api/india/products/refresh` (authenticated) or run `refresh_insurer_product_sources()`.
 - Refresh checks use strict HTTPS + official domain allowlists with retry/backoff, never scrape protected quote forms, never bypass WAF/CAPTCHA, and mark stale (>90 days) or unreachable sources with `Confirm current offering on insurer website`.
 - See [docs/POLICY_PURCHASE_AND_READABILITY_UPGRADE.md](docs/POLICY_PURCHASE_AND_READABILITY_UPGRADE.md) for full details.
+
+## Free-Tier Cloud Deployment & Uptime Reliability
+
+- **Single-URL Render Deployment**: `Dockerfile` + `render.yaml` run the built React SPA and FastAPI backend under one HTTPS URL on Render Free Tier with `healthCheckPath: /api/health`.
+- **Fast Startup & Thread-Safe Lazy Loading**: Heavy ML, TF-IDF indexing, `RapidOCR`/forensics, `PyMuPDF`, and `ReportLab` modules initialize lazily under `threading.RLock()` on first use instead of blocking server port binding.
+- **Real Readiness Probe (`/api/health`)**: Verifies SQLite connectivity (`SELECT 1`, `users`), `state_dir` write capability, ML registry, and frontend SPA status, returning `503` if database or storage fails.
+- **Uptime & Keepalive Best Practices (Free Tier)**: `.github/workflows/insuralife-uptime.yml` uses 6 retries with exponential backoff (`5s, 10s, 20s, 35s, 45s`) to survive free-tier ~45s cold boots cleanly. Because GitHub Actions `schedule` crons can be delayed or skipped during platform load (allowing Render's 15-minute idle sleep to trigger), configure an additional free external HTTP monitor (such as UptimeRobot or `cron-job.org` pinging `/api/health` every 5–10 minutes) alongside GitHub Actions rather than relying solely on GitHub cron scheduling.

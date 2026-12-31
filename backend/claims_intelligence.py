@@ -23,12 +23,6 @@ from pathlib import Path
 import re
 from typing import Any
 
-from reportlab.lib import colors
-from reportlab.lib.pagesizes import A4
-from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
-from reportlab.lib.units import mm
-from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
-
 CATALOG_PATH = Path(__file__).resolve().parent / "data" / "insurer_products.json"
 
 # Exact 5 customer-facing preliminary screening outcomes required
@@ -1502,6 +1496,12 @@ def generate_claim_precheck_pdf(
     triage: dict[str, Any],
 ) -> bytes:
     """Build a readable, customer-ready PDF summary of the actual claim pre-check assessment and limitations."""
+    from reportlab.lib import colors
+    from reportlab.lib.pagesizes import A4
+    from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
+    from reportlab.lib.units import mm
+    from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+
     buf = io.BytesIO()
     doc = SimpleDocTemplate(
         buf,

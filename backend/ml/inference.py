@@ -6,8 +6,6 @@ Audit fixes applied:
 - Returns INSUFFICIENT_EVIDENCE honestly whenever measured features are inadequate.
 """
 from __future__ import annotations
-import numpy as np
-import pandas as pd
 
 from ml.registry import load_active_bundle
 
@@ -22,6 +20,9 @@ PHYSIOLOGICAL_BOUNDS = {
 
 def predict_cardiac_risk(features: dict) -> dict:
     """Run calibrated UCI Heart Disease research model inference using MEASURED inputs only."""
+    import numpy as np
+    import pandas as pd
+
     bundle, err = load_active_bundle()
     if err or not bundle:
         return {

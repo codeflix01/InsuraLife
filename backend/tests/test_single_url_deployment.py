@@ -1,6 +1,7 @@
 """Tests for single-URL React SPA + FastAPI serving and Render deployment configuration."""
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import sys
 import yaml
@@ -55,3 +56,78 @@ def test_single_url_spa_and_api_routing():
             deep_r = client.get("/dynamic-decisions")
             assert deep_r.status_code == 200
             assert "<div id=\"root\">" in deep_r.text
+
+
+def test_health_readiness_checks_and_503_on_failure(monkeypatch):
+    with TestClient(main.app) as client:
+        res = client.get("/api/health")
+        assert res.status_code == 200
+        body = res.json()
+        assert body["ok"] is True
+        assert body["ready"] is True
+        assert isinstance(body["uptime_seconds"], (int, float))
+        checks = body["checks"]
+        assert checks["database"] == "ok"
+        assert checks["state_dir"] == "ok"
+        assert checks["frontend_spa"] in {"ready", "not_built"}
+        assert checks["ml_registry"] in {"ok", "unavailable"}
+        assert checks["knowledge_base"] in {"lazy", "indexed"}
+
+        def broken_connect():
+            raise RuntimeError("simulated database outage")
+
+        monkeypatch.setattr(main.DATABASE, "connect", broken_connect)
+        fail_res = client.get("/api/health")
+        assert fail_res.status_code == 503
+        fail_body = fail_res.json()
+        assert fail_body["ok"] is False
+        assert fail_body["ready"] is False
+        assert fail_body["checks"]["database"].startswith("error:")
+        assert client.head("/api/health").status_code == 503
+
+
+def test_concurrent_lazy_ml_retrieval_and_ocr_loaders():
+    from agent_runtime.document_workflow import _lazy_inspect_document
+    from ml.inference import predict_cardiac_risk
+    from ml.registry import load_active_bundle
+    from retrieval import retrieve
+
+    def worker(idx: int):
+        bundle, err = load_active_bundle()
+        pred = predict_cardiac_risk({"age": 45 + idx, "SBP": 124, "TOTAL_CHOLESTEROL": 192})
+        hits = retrieve("cashless claim waiting period", k=2)
+        inspect_a = main._get_inspect_document()
+        inspect_b = _lazy_inspect_document()
+        policy_fn, claim_fn = main._get_policy_extractors()
+        return {
+            "has_bundle": bundle is not None and err is None,
+            "pred_ok": pred.get("status") in {"OK", "INSUFFICIENT_EVIDENCE"} or pred.get("probability") is not None,
+            "hit_count": len(hits),
+            "same_inspect": inspect_a is inspect_b and callable(inspect_a),
+            "extractors_ok": callable(policy_fn) and callable(claim_fn),
+        }
+
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        results = list(pool.map(worker, range(6)))
+
+    assert len(results) == 6
+    for row in results:
+        assert row["has_bundle"] is True
+        assert row["pred_ok"] is True
+        assert row["hit_count"] >= 1
+        assert row["same_inspect"] is True
+        assert row["extractors_ok"] is True
+
+
+def test_uptime_workflow_hardening():
+    wf = yaml.safe_load((REPO_ROOT / ".github" / "workflows" / "insuralife-uptime.yml").read_text(encoding="utf-8"))
+    # PyYAML parses bare `on:` as boolean True unless quoted
+    triggers = wf.get("on") or wf.get(True)
+    assert triggers and "schedule" in triggers and "workflow_dispatch" in triggers
+    script = wf["jobs"]["check"]["steps"][0]["run"]
+    assert "max_attempts=6" in script
+    assert "backoff_seconds=(5 10 20 35 45)" in script
+    assert "--max-time 75" in script
+    assert 'd.get("ready") is True' in script
+    assert 'c.get("database") == "ok"' in script
+    assert "$BASE_URL/api/health" in script
