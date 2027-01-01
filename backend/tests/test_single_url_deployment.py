@@ -23,6 +23,7 @@ def test_render_yaml_and_dockerfile_configuration():
     assert "tesseract-ocr" in dockerfile
     assert "npm run build" in dockerfile
     assert "${PORT:-10000}" in dockerfile
+    assert "--timeout-keep-alive 65" in dockerfile
 
     render_cfg = yaml.safe_load((REPO_ROOT / "render.yaml").read_text(encoding="utf-8"))
     svc = render_cfg["services"][0]
@@ -128,10 +129,17 @@ def test_uptime_workflow_hardening():
     assert "17 * 1-16 1 *" in crons
     step_env = wf["jobs"]["check"]["steps"][0]["env"]
     assert step_env["MONITOR_UNTIL_UTC"] >= "2027-01-15T00:00:00Z"
+    timeout_min = int(wf["jobs"]["check"]["timeout-minutes"])
+    assert timeout_min == 18
     script = wf["jobs"]["check"]["steps"][0]["run"]
     assert "max_attempts=6" in script
-    assert "backoff_seconds=(5 10 20 35 45)" in script
+    assert "backoff_seconds=(10 20 40 60 90)" in script
     assert "--max-time 75" in script
+    assert "-D /tmp/insuralife-health.headers" in script
+    assert "verify_endpoint" in script
     assert 'd.get("ready") is True' in script
     assert 'c.get("database") == "ok"' in script
     assert "$BASE_URL/api/health" in script
+    # Enforce mathematical consistency: worst-case retries + backoff must stay inside job timeout-minutes
+    worst_case_sec = (6 * 75 + sum([10, 20, 40, 60, 90])) + 3 * (3 * 30 + sum([5, 10]))
+    assert worst_case_sec < timeout_min * 60

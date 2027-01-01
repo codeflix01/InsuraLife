@@ -54,5 +54,5 @@ WORKDIR /app/backend
 
 EXPOSE 10000
 
-# Bind dynamically to Render's $PORT (single worker keeps RAM well within Render Free Tier 512MB)
-CMD ["sh", "-c", "uvicorn main:app --host 0.0.0.0 --port ${PORT:-10000} --proxy-headers --forwarded-allow-ips='*'"]
+# Bind dynamically to Render's $PORT; single worker fits Render Free Tier 512MB and 65s keep-alive prevents proxy 502 socket races
+CMD ["sh", "-c", "uvicorn main:app --host 0.0.0.0 --port ${PORT:-10000} --proxy-headers --forwarded-allow-ips='*' --timeout-keep-alive 65"]
