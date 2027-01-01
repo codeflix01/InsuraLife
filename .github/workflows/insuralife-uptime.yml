@@ -2,10 +2,9 @@ name: InsuraLife submission uptime check
 
 on:
   schedule:
-    # OpenVerse '26 hackathon 16-day evaluation window (31 Dec 2026 – 16 Jan 2027 UTC).
-    # Hourly cadence verifies genuine cold-start recovery without exhausting Render's 750h/mo free pool (~90h over 15 days).
-    - cron: '17 * 31 12 *'
-    - cron: '17 * 1-16 1 *'
+    # OpenVerse '26 hackathon Round 3 evaluation window (1–16 Jan 2027 UTC).
+    # 2-hourly cadence verifies cold recovery of primary (Railway) + backup (Render US-East) within free quotas.
+    - cron: '17 */2 1-16 1 *'
   workflow_dispatch:
 
 # No repository write permissions, credentials, or paid runners required.
@@ -19,16 +18,14 @@ jobs:
   check:
     if: github.event.repository.private == false
     runs-on: ubuntu-latest
-    # Worst-case bounded budget:
-    #   Primary health: 6 * 75s + (10+20+40+60+90)s = 670s
-    #   Follow-ups (3 checks): 3 * (3 * 30s + 5+10s) = 315s
-    #   Combined max = 985s (~16.4m) < 18m job timeout
-    timeout-minutes: 18
+    # Worst-case bounded budget across Primary (6 * 60s + 220s = 580s) + Backup (4 * 60s + 70s = 310s) + follow-ups (315s) = ~20.1m < 22m
+    timeout-minutes: 22
     steps:
       - name: Verify the live public app and API
         shell: bash
         env:
-          BASE_URL: https://insuralife-app.onrender.com
+          BASE_URL: https://insuralife-production.up.railway.app
+          BACKUP_URL: https://insuralife-us.onrender.com
           MONITOR_UNTIL_UTC: '2027-01-16T23:59:59Z'
         run: |
           set -euo pipefail
@@ -37,54 +34,62 @@ jobs:
             exit 0
           fi
 
-          # Primary readiness check: 6 attempts with backoff spanning ~3.7m+ to survive cold boots and transient edge 502s.
-          max_attempts=6
-          backoff_seconds=(10 20 40 60 90)
-          healthy=false
-          elapsed="0"
+          check_health_with_backoff() {
+            local target_name="$1"
+            local target_url="$2"
+            local max_attempts="$3"
+            shift 3
+            local backoff_seconds=("$@")
+            local healthy=false
+            local elapsed="0"
 
-          for attempt in $(seq 1 "$max_attempts"); do
-            rm -f /tmp/insuralife-health.json /tmp/insuralife-health.headers /tmp/insuralife-health.err
-            curl_rc=0
-            curl_meta=$(curl --silent --show-error \
-              --connect-timeout 15 --max-time 75 \
-              -D /tmp/insuralife-health.headers \
-              --output /tmp/insuralife-health.json \
-              --write-out '%{http_code} %{time_total}' \
-              "$BASE_URL/api/health" 2>/tmp/insuralife-health.err) || curl_rc=$?
+            for attempt in $(seq 1 "$max_attempts"); do
+              rm -f /tmp/insuralife-health.json /tmp/insuralife-health.headers /tmp/insuralife-health.err
+              local curl_rc=0
+              local curl_meta=""
+              curl_meta=$(curl --silent --show-error \
+                --connect-timeout 15 --max-time 60 \
+                -D /tmp/insuralife-health.headers \
+                --output /tmp/insuralife-health.json \
+                --write-out '%{http_code} %{time_total}' \
+                "$target_url/api/health" 2>/tmp/insuralife-health.err) || curl_rc=$?
 
-            http_code=$(awk '{print $1}' <<< "${curl_meta:-000 0}")
-            elapsed=$(awk '{print $2}' <<< "${curl_meta:-000 0}")
-            hdr_summary=$(grep -iE '^(http/|server:|rndr-id:|cf-ray:|x-render-|content-type:)' /tmp/insuralife-health.headers 2>/dev/null | tr '\r\n' '; ' | sed 's/; $//' || true)
-            echo "[$(date -u +%FT%TZ)] Attempt $attempt/$max_attempts: GET /api/health -> HTTP=$http_code curl_rc=$curl_rc time=${elapsed}s headers=[${hdr_summary:-none}]"
+              local http_code
+              http_code=$(awk '{print $1}' <<< "${curl_meta:-000 0}")
+              elapsed=$(awk '{print $2}' <<< "${curl_meta:-000 0}")
+              local hdr_summary
+              hdr_summary=$(grep -iE '^(http/|server:|rndr-id:|cf-ray:|x-railway-|x-render-|content-type:)' /tmp/insuralife-health.headers 2>/dev/null | tr '\r\n' '; ' | sed 's/; $//' || true)
+              echo "[$(date -u +%FT%TZ)] [$target_name] Attempt $attempt/$max_attempts: GET /api/health -> HTTP=$http_code curl_rc=$curl_rc time=${elapsed}s headers=[${hdr_summary:-none}]"
 
-            if [[ "$curl_rc" -eq 0 && "$http_code" == "200" ]]; then
-              if python3 -c 'import json; d = json.load(open("/tmp/insuralife-health.json", encoding="utf-8")); c = d.get("checks") or {}; assert d.get("ok") is True and d.get("ready") is True and c.get("database") == "ok" and c.get("state_dir") == "ok", d; print("Readiness verified:", "ok=", d["ok"], "ready=", d["ready"], "uptime=", d.get("uptime_seconds"), "checks=", c)'; then
-                healthy=true
-                break
+              if [[ "$curl_rc" -eq 0 && "$http_code" == "200" ]]; then
+                if python3 -c 'import json; d = json.load(open("/tmp/insuralife-health.json", encoding="utf-8")); c = d.get("checks") or {}; assert d.get("ok") is True and d.get("ready") is True and c.get("database") == "ok" and c.get("state_dir") == "ok", d; print("Readiness verified:", "ok=", d["ok"], "ready=", d["ready"], "uptime=", d.get("uptime_seconds"), "checks=", c)'; then
+                  healthy=true
+                  break
+                else
+                  echo "[$target_name] Health payload failed readiness assertions: $(head -c 400 /tmp/insuralife-health.json 2>/dev/null || true)"
+                fi
               else
-                echo "Health payload failed readiness assertions: $(head -c 400 /tmp/insuralife-health.json 2>/dev/null || true)"
+                if [[ -s /tmp/insuralife-health.err ]]; then
+                  echo "[$target_name] curl stderr: $(tr '\n' ' ' < /tmp/insuralife-health.err)"
+                fi
+                if [[ -s /tmp/insuralife-health.json ]]; then
+                  echo "[$target_name] HTTP $http_code response snippet: $(head -c 400 /tmp/insuralife-health.json 2>/dev/null || true)"
+                fi
               fi
-            else
-              if [[ -s /tmp/insuralife-health.err ]]; then
-                echo "curl stderr: $(tr '\n' ' ' < /tmp/insuralife-health.err)"
-              fi
-              if [[ -s /tmp/insuralife-health.json ]]; then
-                echo "HTTP $http_code response snippet: $(head -c 400 /tmp/insuralife-health.json 2>/dev/null || true)"
-              fi
-            fi
 
-            if [[ "$attempt" -lt "$max_attempts" ]]; then
-              wait_s="${backoff_seconds[$((attempt - 1))]}"
-              echo "Waiting ${wait_s}s before retry..."
-              sleep "$wait_s"
-            fi
-          done
+              if [[ "$attempt" -lt "$max_attempts" ]]; then
+                local wait_s="${backoff_seconds[$((attempt - 1))]}"
+                echo "[$target_name] Waiting ${wait_s}s before retry..."
+                sleep "$wait_s"
+              fi
+            done
 
-          if [[ "$healthy" != true ]]; then
-            echo "::error::InsuraLife API readiness check failed after $max_attempts attempts."
-            exit 1
-          fi
+            if [[ "$healthy" != true ]]; then
+              echo "::error::InsuraLife [$target_name] API readiness check failed after $max_attempts attempts."
+              return 1
+            fi
+            last_health_elapsed="$elapsed"
+          }
 
           verify_endpoint() {
             local label="$1"
@@ -113,7 +118,7 @@ jobs:
               last_status=$(awk '{print $1}' <<< "${meta:-000 0}")
               last_time=$(awk '{print $2}' <<< "${meta:-000 0}")
               local hdrs
-              hdrs=$(grep -iE '^(http/|server:|rndr-id:|cf-ray:|x-render-|content-type:)' "$hdr_file" 2>/dev/null | tr '\r\n' '; ' | sed 's/; $//' || true)
+              hdrs=$(grep -iE '^(http/|server:|rndr-id:|cf-ray:|x-railway-|x-render-|content-type:)' "$hdr_file" 2>/dev/null | tr '\r\n' '; ' | sed 's/; $//' || true)
               echo "[$(date -u +%FT%TZ)] $label attempt $try/3 -> HTTP=$last_status curl_rc=$rc time=${last_time}s headers=[${hdrs:-none}]"
 
               if [[ "$rc" -eq 0 && "$last_status" == "200" ]]; then
@@ -138,10 +143,20 @@ jobs:
             eval "${label}_time='$last_time'"
           }
 
+          last_health_elapsed="0"
+          check_health_with_backoff "primary-railway" "$BASE_URL" 6 10 20 40 60 90
+          primary_health_time="$last_health_elapsed"
+
           root_get_time="0"
           root_head_time="0"
           api_head_time="0"
           verify_endpoint "root_get" "GET" "$BASE_URL/" "true"
           verify_endpoint "root_head" "HEAD" "$BASE_URL/" "false"
           verify_endpoint "api_head" "HEAD" "$BASE_URL/api/health" "false"
-          echo "InsuraLife uptime verification passed (health=${elapsed}s, GET /=${root_get_time}s, HEAD /=${root_head_time}s, HEAD /api/health=${api_head_time}s)."
+
+          # Non-blocking secondary verification notice for backup Render US-East URL
+          if ! check_health_with_backoff "backup-render-us" "$BACKUP_URL" 4 10 20 40; then
+            echo "::warning::Backup URL $BACKUP_URL did not pass readiness check cleanly; primary $BASE_URL passed."
+          fi
+
+          echo "InsuraLife uptime verification passed (primary_health=${primary_health_time}s, GET /=${root_get_time}s, HEAD /=${root_head_time}s, HEAD /api/health=${api_head_time}s)."

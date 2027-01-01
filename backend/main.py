@@ -30,6 +30,7 @@ import uuid
 
 import jwt
 from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Query, Request, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
@@ -1367,7 +1368,8 @@ async def extract_existing_policy_pdf(file: UploadFile = File(...), user: dict =
         raise HTTPException(413, "File exceeds 10MB")
     try:
         extract_existing_policy_document, _ = _get_policy_extractors()
-        extracted = extract_existing_policy_document(
+        extracted = await run_in_threadpool(
+            extract_existing_policy_document,
             data,
             file.filename or "policy.pdf",
             expected_holder_name=user.get("display_name") or "",
@@ -2200,7 +2202,8 @@ async def upload_report(purpose: str = Form(...), file: UploadFile = File(...), 
 
     try:
         inspect_document = _get_inspect_document()
-        result = inspect_document(
+        result = await run_in_threadpool(
+            inspect_document,
             data,
             file.filename or "unknown",
             expected_patient=user["patient_id"] or "DEMO-24",
@@ -2282,6 +2285,19 @@ async def upload_report(purpose: str = Form(...), file: UploadFile = File(...), 
         # Hard source-verification & patient-binding gate: ONLY SOURCE_VERIFIED reports update authoritative verified `risks`!
         is_mismatched = bool(result.get("metadata", {}).get("patient_mismatch_detected"))
         if result["status"] == "SOURCE_VERIFIED" and not is_mismatched and purpose in {"baseline", "event"}:
+            ml_base_inputs = dict(result.get("fields") or {})
+            for code, item in (result.get("normalized_medical") or {}).items():
+                if code not in ml_base_inputs and item.get("result_type") == "NUMERIC" and item.get("value") is not None:
+                    ml_base_inputs[code] = item["value"]
+            ml_features = {**ml_base_inputs, "age": user.get("age") or 24}
+
+    if result["status"] == "SOURCE_VERIFIED" and not bool(result.get("metadata", {}).get("patient_mismatch_detected")) and purpose in {"baseline", "event"}:
+        # Run ML inference/registry rebuild in worker thread outside SQLite lock so /api/health stays non-blocking
+        ml_assessment = await run_in_threadpool(predict_cardiac_risk, ml_features)
+
+    with DATABASE.connect() as con:
+        is_mismatched = bool(result.get("metadata", {}).get("patient_mismatch_detected"))
+        if result["status"] == "SOURCE_VERIFIED" and not is_mismatched and purpose in {"baseline", "event"}:
             prior_prov = DATABASE.list_provisional_assessments(con, user["id"])
             if prior_prov and purpose == "baseline":
                 DATABASE.append_audit(
@@ -2314,8 +2330,6 @@ async def upload_report(purpose: str = Form(...), file: UploadFile = File(...), 
             risk = risk_from_evidence(risk_inputs, previous if purpose == "event" else None)
 
             # Supplementary calibrated ML research assessment (honestly labeled, measured inputs only)
-            ml_features = {**risk_inputs, "age": user.get("age") or 24}
-            ml_assessment = predict_cardiac_risk(ml_features)
             risk["ml_supplementary"] = ml_assessment
 
             if policy:
@@ -2542,7 +2556,8 @@ async def analyze_synthetic_demo_health_event(
 
     fname = Path(file.filename or "synthetic_followup.pdf").name
     try:
-        syn = extract_synthetic_demo_report(
+        syn = await run_in_threadpool(
+            extract_synthetic_demo_report,
             data,
             fname,
             expected_patient_name=user.get("display_name") or "",
@@ -2910,7 +2925,8 @@ async def extract_claim_packet(
         ).fetchone()
     try:
         _, extract_claim_evidence_packet = _get_policy_extractors()
-        packet = extract_claim_evidence_packet(
+        packet = await run_in_threadpool(
+            extract_claim_evidence_packet,
             data,
             fname,
             active_policy=policy,
@@ -2925,7 +2941,8 @@ async def extract_claim_packet(
     qr_conflict = False
     try:
         inspect_document = _get_inspect_document()
-        doc_check = inspect_document(
+        doc_check = await run_in_threadpool(
+            inspect_document,
             data,
             fname,
             expected_patient=user["patient_id"] or "DEMO-24",

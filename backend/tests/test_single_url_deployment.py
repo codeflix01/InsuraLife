@@ -126,20 +126,21 @@ def test_uptime_workflow_hardening():
     triggers = wf.get("on") or wf.get(True)
     assert triggers and "schedule" in triggers and "workflow_dispatch" in triggers
     crons = [item["cron"] for item in triggers["schedule"]]
-    assert "17 * 1-16 1 *" in crons
+    assert "17 */2 1-16 1 *" in crons
     step_env = wf["jobs"]["check"]["steps"][0]["env"]
+    assert step_env["BASE_URL"] == "https://insuralife-production.up.railway.app"
+    assert step_env["BACKUP_URL"] == "https://insuralife-us.onrender.com"
     assert step_env["MONITOR_UNTIL_UTC"] >= "2027-01-15T00:00:00Z"
     timeout_min = int(wf["jobs"]["check"]["timeout-minutes"])
-    assert timeout_min == 18
+    assert timeout_min == 22
     script = wf["jobs"]["check"]["steps"][0]["run"]
-    assert "max_attempts=6" in script
-    assert "backoff_seconds=(10 20 40 60 90)" in script
-    assert "--max-time 75" in script
+    assert "check_health_with_backoff" in script
+    assert "10 20 40 60 90" in script
+    assert "--max-time 60" in script
     assert "-D /tmp/insuralife-health.headers" in script
     assert "verify_endpoint" in script
     assert 'd.get("ready") is True' in script
     assert 'c.get("database") == "ok"' in script
-    assert "$BASE_URL/api/health" in script
     # Enforce mathematical consistency: worst-case retries + backoff must stay inside job timeout-minutes
-    worst_case_sec = (6 * 75 + sum([10, 20, 40, 60, 90])) + 3 * (3 * 30 + sum([5, 10]))
+    worst_case_sec = (6 * 60 + sum([10, 20, 40, 60, 90])) + (4 * 60 + sum([10, 20, 40])) + 3 * (3 * 30 + sum([5, 10]))
     assert worst_case_sec < timeout_min * 60
