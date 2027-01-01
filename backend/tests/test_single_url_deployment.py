@@ -22,6 +22,7 @@ def test_render_yaml_and_dockerfile_configuration():
     assert "FROM python:3.12-slim-bookworm AS runtime" in dockerfile
     assert "tesseract-ocr" in dockerfile
     assert "npm run build" in dockerfile
+    assert "python -m ml.train" in dockerfile
     assert "${PORT:-10000}" in dockerfile
     assert "--timeout-keep-alive 65" in dockerfile
 

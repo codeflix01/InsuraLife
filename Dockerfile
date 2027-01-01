@@ -47,6 +47,9 @@ COPY sample-reports/ ./sample-reports/
 COPY datasets/ ./datasets/
 COPY --from=frontend-build /app/frontend/dist ./frontend/dist
 
+# Pre-build deterministic UCI ML checkpoints against container scikit-learn so cold requests never retrain at runtime
+RUN cd /app/backend && python -m ml.train
+
 # Ensure clean isolated demo state directory exists and is writable
 RUN mkdir -p /tmp/insuralife_demo_state && chmod 777 /tmp/insuralife_demo_state
 
